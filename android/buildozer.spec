@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png
 source.include_patterns = main.py,icon.png
 version = 1.0
-requirements = python3,kivy,pyjnius
+requirements = python3==3.11.5,kivy==2.3.0,pyjnius==1.6.1
 orientation = landscape
 fullscreen = 0
 icon.filename = icon.png
@@ -19,6 +19,10 @@ android.minapi = 24
 android.ndk = 25b
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
+# Przypiety stary, sprawdzony python-for-android (Python 3.11).
+# Master p4a przeszedl na Pythona 3.14 i psuje build (capture_logging,
+# charset_normalizer cp314), wiec NIE zmieniac na master/stable bez testu.
+p4a.branch = v2024.01.21
 
 [buildozer]
 log_level = 2
