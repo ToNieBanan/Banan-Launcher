@@ -46,3 +46,11 @@ GitHub Actions (`.github/workflows/build-apk.yml`) buduje
 repozytorium ToNieBanan/Banan-Launcher.
 To debug APK — na telefonie trzeba zezwolić na instalację
 z nieznanych źródeł.
+
+## Konto Premium / Non-premium
+
+W launcherze wybierasz rodzaj konta:
+- **Premium (Microsoft)** — logowanie kontem Microsoft z Minecraft Java, działa na wszystkich serwerach.
+- **Non-premium (sam nick, offline)** — grasz samym nickiem, bez logowania. Działa TYLKO na serwerach offline (`online-mode=false`). Na serwerach premium trzeba konto Microsoft z Minecraft Java.
+
+Przyciski dotykowe są małe i półprzezroczyste, przy krawędziach ekranu, żeby nie zasłaniały gry.

@@ -90,6 +90,7 @@ def launch_pojav():
 
 def big_button(text, color, text_color=WHITE, height=64, font=22):
     return Button(text=text, font_size=font, bold=True,
+                  background_normal="", background_down="",
                   background_color=color, color=text_color,
                   size_hint_y=None, height=height)
 
@@ -111,6 +112,30 @@ class LauncherScreen(Screen):
         root.add_widget(Label(
             text="v1.0 na telefon - prawdziwy Minecraft Java",
             font_size=18, color=GREY, size_hint_y=None, height=30))
+        root.add_widget(Label(text="Rodzaj konta:", color=WHITE,
+                              size_hint_y=None, height=26, halign="left"))
+        self.account_type = "premium"
+        acct_row = BoxLayout(orientation="horizontal", spacing=12,
+                             size_hint_y=None, height=54)
+        self.btn_premium = big_button("Premium (Microsoft)", GREEN, WHITE,
+                                      height=54, font=18)
+        self.btn_premium.bind(on_release=lambda *_: self.set_account(
+            "premium"))
+        acct_row.add_widget(self.btn_premium)
+        self.btn_nonpremium = big_button("Non-premium (sam nick)", PANEL,
+                                         WHITE, height=54, font=18)
+        self.btn_nonpremium.bind(on_release=lambda *_: self.set_account(
+            "nonpremium"))
+        acct_row.add_widget(self.btn_nonpremium)
+        root.add_widget(acct_row)
+        self.account_info = Label(
+            text=("Konto Premium: zalogujesz sie kontem Microsoft "
+                  "z Minecraft Java. Dziala na wszystkich serwerach."),
+            color=GREY, font_size=15, size_hint_y=None, height=44,
+            halign="center", valign="middle")
+        self.account_info.bind(
+            size=lambda w, v: setattr(w, "text_size", v))
+        root.add_widget(self.account_info)
         root.add_widget(Label(text="Nick gracza:", color=WHITE,
                               size_hint_y=None, height=26, halign="left"))
         self.nick = TextInput(text="ToNieBanan_", multiline=False,
@@ -144,8 +169,30 @@ class LauncherScreen(Screen):
         root.add_widget(self.status)
         self.add_widget(root)
 
+    def set_account(self, kind):
+        self.account_type = kind
+        if kind == "premium":
+            self.btn_premium.background_color = GREEN
+            self.btn_nonpremium.background_color = PANEL
+            self.account_info.text = (
+                "Konto Premium: zalogujesz sie kontem Microsoft "
+                "z Minecraft Java. Dziala na wszystkich serwerach.")
+        else:
+            self.btn_premium.background_color = PANEL
+            self.btn_nonpremium.background_color = BLUE
+            self.account_info.text = (
+                "Konto Non-premium (offline): grasz samym nickiem, "
+                "bez logowania. Dziala TYLKO na serwerach offline "
+                "(online-mode=false). Na serwerach premium trzeba "
+                "konto Microsoft z Minecraft Java.")
+
     def on_play(self, *_):
         status, msg = launch_pojav()
+        if self.account_type == "nonpremium" and status == "ok":
+            msg = ("Uruchamiam PojavLauncher. W PojavLauncher dodaj "
+                   "konto offline (sam nick: %s). Pamietaj: dziala "
+                   "tylko na serwerach offline (online-mode=false)."
+                   % (self.nick.text.strip() or "Gracz"))
         self.status.text = msg
         self.status.color = GREEN if status == "ok" else GREY
         if status == "brak":
@@ -236,11 +283,13 @@ class ServerScreen(Screen):
 
 class TouchButton(Button):
     def __init__(self, label, action, arrow=None, **kw):
-        kw.setdefault("font_size", 20)
+        kw.setdefault("font_size", 14)
         self.arrow = arrow
+        # Male, polprzezroczyste przyciski - nie zaslaniaja ekranu gry.
         super().__init__(text=label, bold=True, halign="center", valign="bottom",
-                         background_color=(0.2, 0.2, 0.28, 0.9),
-                         color=WHITE, **kw)
+                         background_normal="", background_down="",
+                         background_color=(0.15, 0.15, 0.22, 0.45),
+                         color=(1, 1, 1, 0.9), **kw)
         self.action = action
         if arrow:
             self.bind(pos=self._draw_arrow, size=self._draw_arrow)
@@ -260,89 +309,83 @@ class TouchButton(Button):
             "right": [cx + a, cy, cx - a, cy + b, cx - a, cy - b],
         }[self.arrow]
         with self.canvas.after:
-            Color(1, 1, 1, 1)
+            Color(1, 1, 1, 0.85)
             Triangle(points=pts)
 
     def on_press(self):
-        self.background_color = YELLOW
+        self.background_color = (1.0, 0.84, 0.15, 0.85)
         self.color = BLACK
         app = App.get_running_app()
         if app and hasattr(app, "set_action"):
             app.set_action(self.action)
 
     def on_release(self):
-        self.background_color = (0.2, 0.2, 0.28, 0.9)
-        self.color = WHITE
+        self.background_color = (0.15, 0.15, 0.22, 0.45)
+        self.color = (1, 1, 1, 0.9)
 
 
 class TouchScreen(Screen):
-    """Przyciski jak na komputerze: W/A/S/D, spacja, shift, mysz, E, Esc."""
+    """Male polprzezroczyste przyciski przy krawedziach ekranu.
+
+    Strzalki w lewym dolnym rogu, akcje w prawym dolnym rogu,
+    maly rzad na gorze. Srodek ekranu jest wolny, zeby przyciski
+    nie zaslanialy gry.
+    """
     def __init__(self, **kw):
         super().__init__(**kw)
         root = FloatLayout()
         bg(root, (0.12, 0.35, 0.55, 1))  # niebo jak w grze
-        root.add_widget(Label(
-            text="Przyciski jak na komputerze",
-            pos_hint={"center_x": 0.5, "top": 0.99},
-            size_hint=(0.9, 0.07), color=WHITE, font_size=20, bold=True))
-        root.add_widget(Label(
-            text=("Takie przyciski sa wbudowane w PojavLauncher - "
-                  "w grze mozesz je przesuwac i ustawic po swojemu "
-                  "(Settings -> Controls)."),
-            pos_hint={"center_x": 0.5, "top": 0.93},
-            size_hint=(0.94, 0.08), color=WHITE, font_size=15,
-            halign="center", valign="middle"))
+        # Mala podpowiedz na gorze, pod rzadem przyciskow.
         self.action_label = Label(
-            text="", pos_hint={"center_x": 0.34, "center_y": 0.60},
-            size_hint=(0.62, 0.07), color=YELLOW, font_size=19, bold=True)
+            text="Male przyciski przy krawedziach - srodek ekranu wolny",
+            pos_hint={"center_x": 0.5, "top": 0.90},
+            size_hint=(0.7, 0.05), color=(1, 1, 1, 0.85), font_size=14,
+            bold=True, halign="center")
         root.add_widget(self.action_label)
 
-        def btn(label, action, x, y, w=0.13, h=0.16, font=20, arrow=None):
+        def btn(label, action, x, y, w=0.07, h=0.11, font=13, arrow=None):
             b = TouchButton(label, action, arrow=arrow, size_hint=(w, h),
                             font_size=font,
                             pos_hint={"x": x, "y": y})
             root.add_widget(b)
             return b
 
-        # Ruch (lewa strona) - strzalki na telefonie, ktore dzialaja
-        # jak klawisze W A S D na komputerze
-        btn("\nW", "Strzalka w gore = klawisz W - idzie do przodu",
-            0.14, 0.34, font=26, arrow="up")
-        btn("\nA", "Strzalka w lewo = klawisz A - idzie w lewo",
-            0.01, 0.16, font=26, arrow="left")
-        btn("\nS", "Strzalka w dol = klawisz S - idzie do tylu",
-            0.14, 0.16, font=26, arrow="down")
-        btn("\nD", "Strzalka w prawo = klawisz D - idzie w prawo",
-            0.27, 0.16, font=26, arrow="right")
-        # Akcje (prawa strona) - jak spacja, shift, mysz, E, Esc
-        btn("SKOK", "Skok (spacja)", 0.84, 0.16, w=0.15)
-        btn("KUC", "Kucanie (Shift)", 0.84, 0.34, w=0.15)
-        btn("ATAK", "Atak / kopanie (lewy przycisk myszy)", 0.68, 0.16,
-            w=0.15)
+        # Strzalki - lewy dolny rog (jak W A S D na komputerze)
+        btn("\nW", "Strzalka w gore = W - do przodu",
+            0.085, 0.19, font=15, arrow="up")
+        btn("\nA", "Strzalka w lewo = A - w lewo",
+            0.01, 0.06, font=15, arrow="left")
+        btn("\nS", "Strzalka w dol = S - do tylu",
+            0.085, 0.06, font=15, arrow="down")
+        btn("\nD", "Strzalka w prawo = D - w prawo",
+            0.16, 0.06, font=15, arrow="right")
+        # Akcje - prawy dolny rog
+        btn("SKOK", "Skok (spacja)", 0.92, 0.06, w=0.07)
+        btn("KUC", "Kucanie (Shift)", 0.92, 0.19, w=0.07)
+        btn("ATAK", "Atak / kopanie (lewy przycisk myszy)", 0.84, 0.06,
+            w=0.07)
         btn("UZYJ", "Uzywanie / stawianie (prawy przycisk myszy)",
-            0.68, 0.34, w=0.15)
-        btn("EQ", "Ekwipunek EQ (klawisz E)", 0.68, 0.52, w=0.15)
-        btn("PAUZA", "Pauza (Esc)", 0.84, 0.52, w=0.15)
-        # Gorny rzad - jak klawisze na komputerze: czat, komenda, Q, F,
-        # sprint i perspektywa
-        btn("CZAT\nT", "Pisanie na czacie (klawisz T)", 0.02, 0.68,
-            w=0.11, h=0.14, font=17)
-        btn("KOMENDA\n/", "Komenda (klawisz /)", 0.14, 0.68,
-            w=0.13, h=0.14, font=17)
-        btn("WYRZUC\nQ", "Wyrzucanie przedmiotu (klawisz Q)", 0.28, 0.68,
-            w=0.13, h=0.14, font=17)
-        btn("REKA\nF", "Zmiana reki (klawisz F)", 0.42, 0.68,
-            w=0.11, h=0.14, font=17)
-        btn("SPRINT\nCtrl", "Sprint - szybkie bieganie (Ctrl)", 0.54, 0.68,
-            w=0.13, h=0.14, font=17)
-        btn("WIDOK\nF5", "Perspektywa - zmiana widoku (F5)", 0.68, 0.68,
-            w=0.13, h=0.14, font=17)
-        btn("MAPA", "Mapa / kompas - otworz EQ i wez mape do reki",
-            0.82, 0.68, w=0.16, h=0.14, font=17)
-        back = Button(text="Wroc do launchera", font_size=18,
-                      background_color=YELLOW, color=BLACK,
-                      size_hint=(0.34, 0.09),
-                      pos_hint={"center_x": 0.5, "y": 0.02})
+            0.84, 0.19, w=0.07)
+        # Maly rzad na gorze ekranu
+        top = [("EQ\nE", "Ekwipunek EQ (E)"),
+               ("CZAT\nT", "Pisanie na czacie (T)"),
+               ("KOM.\n/", "Komenda (/)"),
+               ("WYRZ.\nQ", "Wyrzucanie przedmiotu (Q)"),
+               ("REKA\nF", "Zmiana reki (F)"),
+               ("SPRINT", "Sprint (Ctrl)"),
+               ("WIDOK\nF5", "Perspektywa (F5)"),
+               ("MAPA", "Mapa / kompas z EQ"),
+               ("PAUZA", "Pauza (Esc)")]
+        for i, (label, action) in enumerate(top):
+            btn(label, action, 0.155 + i * 0.078, 0.915,
+                w=0.07, h=0.075, font=11)
+        # Maly przycisk powrotu w lewym gornym rogu
+        back = Button(text="Wroc", font_size=13, bold=True,
+                      background_normal="", background_down="",
+                      background_color=(1.0, 0.84, 0.15, 0.75),
+                      color=BLACK,
+                      size_hint=(0.07, 0.075),
+                      pos_hint={"x": 0.01, "y": 0.915})
         back.bind(on_release=lambda *_: setattr(
             self.manager, "current", "launcher"))
         root.add_widget(back)
