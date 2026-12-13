@@ -13,8 +13,27 @@ Banan Launcher na telefon z silnikiem Minecraft Java **w jednej aplikacji**
 - Workflow `build-banan-launcher-apk.yml` klonuje Amethyst w przypiętym
   commicie `9423d6054115767b56de7ed0b83ed18fc1eba3c2` (gałąź v3_openjdk),
   zmienia nazwę na **Banan Launcher** i ikonkę na banana (`rebrand.py`),
+  nakłada `patch.py` (konto lokalne, żółte kolory, nazwa/wersja — niżej),
   buduje debug APK i publikuje jako `Banan-Launcher.apk` do release v1.0
   (pliki exe w release zostają nietknięte).
+- **Konto lokalne (sam nick, non-premium):** czysty Amethyst blokował
+  dodanie konta lokalnego bez konta Microsoft z Minecraft Java
+  (komunikat „Nie znaleziono konta Minecraft…"). `patch.py` usuwa tę
+  blokadę (`SelectAuthFragment` + `LocalLoginFragment`), jak w dawnym
+  PojavLauncherze: wpisujesz nick 3–16 znaków i grasz na serwerach
+  offline (`online-mode=false`) oraz w singleplayer.
+  Uwaga: pobranie plików gry po raz pierwszy nadal wymaga konta
+  Microsoft z Minecraft Java (silnik nie pobiera gry dla konta
+  lokalnego) — konto lokalne działa na wersjach już zainstalowanych
+  na telefonie.
+- **Kolory:** fioletowy akcent Amethyst (`minebutton_color #9649b8`,
+  pasek konta, pasek postępu, zaznaczenia) zamieniony na żółty/bananowy
+  `#FFC107`/`#FFD21F`, do tego akcenty motywu AppCompat i żółte tło
+  ikonki adaptacyjnej.
+- **Nazwa/wersja:** `app_name` w `build.gradle` (resValue, nadpisywało
+  strings.xml — aplikacja nazywała się „Amethyst (Debug)”) ustawione na
+  Banan Launcher, `versionName "1.0-banan"`, `versionCode 10000001`
+  (aktualizacja na poprzedni APK bez odinstalowywania).
 - Package name zostaje oryginalny (`org.angelauramc.amethyst.debug`) —
   zmiana grozi zepsuciem kodu natywnego (JNI) i providerów plików.
   Widoczna nazwa i ikonka to Banan Launcher.
@@ -29,9 +48,10 @@ Nie usuwać plików LICENSE z silnika.
 ## Co wgrać na GitHub (ToNieBanan/Banan-Launcher)
 
 1. `pojav-fork/rebrand.py`
-2. `pojav-fork/icon.png`
-3. `pojav-fork/README.md`
-4. `.github/workflows/build-banan-launcher-apk.yml`
+2. `pojav-fork/patch.py`
+3. `pojav-fork/icon.png`
+4. `pojav-fork/README.md`
+5. `.github/workflows/build-banan-launcher-apk.yml`
    (plik `build-banan-launcher-apk.yml` z tego folderu)
 
 Po wgraniu workflow ruszy sam (push na main w `pojav-fork/**`)
@@ -44,8 +64,9 @@ albo ręcznie: Actions → Build Banan Launcher APK → Run workflow.
 - APK będzie wyraźnie większy niż poprzedni (silnik + JRE 8 w środku;
   JRE 17/21/25 dociąga się przy pierwszym starcie — potrzebny internet).
 - Logowanie: konto Microsoft z Minecraft Java (premium) działa w silniku.
-  Non-premium (sam nick) silnik też obsługuje jako konto lokalne, ale
-  wejdzie tylko na serwery offline (`online-mode=false`).
+  Non-premium (sam nick) działa jako konto lokalne po `patch.py`, ale
+  wejdzie tylko na serwery offline (`online-mode=false`), a pierwsze
+  pobranie plików gry wymaga konta Microsoft z Minecraft Java.
 - Stary APK (Kivy, otwierający PojavLauncher) zostanie zastąpiony tym
   samym plikiem `Banan-Launcher.apk` w release v1.0 — to inny podpis
   aplikacji, więc na telefonie trzeba odinstalować stary przed instalacją
