@@ -1,0 +1,57 @@
+# Banan Launcher APK — silnik w środku
+
+Banan Launcher na telefon z silnikiem Minecraft Java **w jednej aplikacji**
+(bez pobierania osobnego PojavLaunchera).
+
+## Jak to działa
+
+- Silnik: **AngelAuraMC/Amethyst-Android** — oficjalny następca
+  PojavLaunchera (oryginalny PojavLauncher jest zamknięty/archiwalny od
+  września 2025, a jego README wskazuje Amethyst). Ten sam kod Pojav,
+  dalej rozwijany, obsługuje nowe wersje Minecraft (też 1.21.11)
+  i pobiera JRE 17/21/25 w aplikacji przy pierwszym uruchomieniu.
+- Workflow `build-banan-launcher-apk.yml` klonuje Amethyst w przypiętym
+  commicie `9423d6054115767b56de7ed0b83ed18fc1eba3c2` (gałąź v3_openjdk),
+  zmienia nazwę na **Banan Launcher** i ikonkę na banana (`rebrand.py`),
+  buduje debug APK i publikuje jako `Banan-Launcher.apk` do release v1.0
+  (pliki exe w release zostają nietknięte).
+- Package name zostaje oryginalny (`org.angelauramc.amethyst.debug`) —
+  zmiana grozi zepsuciem kodu natywnego (JNI) i providerów plików.
+  Widoczna nazwa i ikonka to Banan Launcher.
+
+## Licencja
+
+Amethyst/PojavLauncher: **LGPLv3**. Przy publikacji APK trzeba zachować
+informację o licencji i dostęp do kodu źródłowego silnika
+(link do repo AngelAuraMC/Amethyst-Android + commit w opisie release).
+Nie usuwać plików LICENSE z silnika.
+
+## Co wgrać na GitHub (ToNieBanan/Banan-Launcher)
+
+1. `pojav-fork/rebrand.py`
+2. `pojav-fork/icon.png`
+3. `pojav-fork/README.md`
+4. `.github/workflows/build-banan-launcher-apk.yml`
+   (plik `build-banan-launcher-apk.yml` z tego folderu)
+
+Po wgraniu workflow ruszy sam (push na main w `pojav-fork/**`)
+albo ręcznie: Actions → Build Banan Launcher APK → Run workflow.
+
+## Uwagi / ryzyka
+
+- Budowa jest ciężka (kod natywny + submoduły): licz się z kilkunastoma–
+  kilkudziesięcioma minutami w GitHub Actions.
+- APK będzie wyraźnie większy niż poprzedni (silnik + JRE 8 w środku;
+  JRE 17/21/25 dociąga się przy pierwszym starcie — potrzebny internet).
+- Logowanie: konto Microsoft z Minecraft Java (premium) działa w silniku.
+  Non-premium (sam nick) silnik też obsługuje jako konto lokalne, ale
+  wejdzie tylko na serwery offline (`online-mode=false`).
+- Stary APK (Kivy, otwierający PojavLauncher) zostanie zastąpiony tym
+  samym plikiem `Banan-Launcher.apk` w release v1.0 — to inny podpis
+  aplikacji, więc na telefonie trzeba odinstalować stary przed instalacją
+  nowego (albo instalacja zgłosi konflikt podpisu).
+- W CI Amethyst używany jest sekret `CURSEFORGE_API_KEY` (integracja
+  modpacków). Bez niego budowa powinna przejść, ale funkcja CurseForge
+  może nie działać — do sprawdzenia przy pierwszej budowie.
+- Instalacja na telefonie nadal wymaga zgody rodzica w Family Link
+  (aplikacje z nieznanych źródeł), jak przy poprzednim APK.
