@@ -2,8 +2,11 @@ name: Build Banan Launcher APK (silnik Amethyst/Pojav)
 
 # Banan Launcher APK z silnikiem Minecraft Java w srodku jednej aplikacji.
 # Silnik: AngelAuraMC/Amethyst-Android (nastepca PojavLaunchera, LGPLv3),
-# przypiety do konkretnego commita. Zmieniamy tylko nazwe i ikonke;
-# package name zostaje oryginalny (org.angelauramc.amethyst.debug).
+# przypiety do konkretnego commita. rebrand.py zmienia nazwe i ikonke,
+# patch.py odblokowuje konto lokalne (sam nick, serwery offline),
+# zmienia fioletowy akcent na zolty/bananowy i poprawia nazwe/wersje
+# w build.gradle. Package name zostaje oryginalny
+# (org.angelauramc.amethyst.debug).
 
 on:
   workflow_dispatch:
@@ -56,12 +59,35 @@ jobs:
           branch: buildjre8
           name: jre8-pojav
 
+      - name: Sprawdz pobrane JRE 8
+        run: |
+          set -e
+          JRE_DIR=amethyst/app_pojavlauncher/src/main/assets/components/jre
+          test -d "$JRE_DIR"
+          test -n "$(ls -A "$JRE_DIR")"
+          ls -lh "$JRE_DIR" | head -20
+
       - name: Rebrand na Banan Launcher
         run: |
           set -e
           pip install --quiet "Pillow==11.0.0"
           python3 pojav-fork/rebrand.py amethyst pojav-fork/icon.png
           grep -m1 app_name amethyst/app_pojavlauncher/src/main/res/values/strings.xml
+
+      # Konto lokalne bez Microsoft, zolte kolory, nazwa/wersja/ikony.
+      # patch.py konczy sie bledem, jesli ktorys wzorzec zniknie z silnika.
+      - name: Patch (konto lokalne, zolty akcent, nazwa i wersja)
+        run: |
+          set -e
+          python3 pojav-fork/patch.py amethyst pojav-fork/icon.png
+          FRAG=amethyst/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments
+          ! grep -q hasNoOnlineProfileDialog "$FRAG/SelectAuthFragment.java"
+          ! grep -q hasOnlineProfile "$FRAG/LocalLoginFragment.java"
+          grep -q 'minebutton_color">#FFC107' amethyst/app_pojavlauncher/src/main/res/values/colors.xml
+          grep -q 'colorAccent">#FFD21F' amethyst/app_pojavlauncher/src/main/res/values/styles.xml
+          grep -q '"app_name", "Banan Launcher"' amethyst/app_pojavlauncher/build.gradle
+          grep -q 'versionName "1.0-banan"' amethyst/app_pojavlauncher/build.gradle
+          echo "patch verified"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -83,6 +109,7 @@ jobs:
           mkdir -p dist-apk
           cp amethyst/app_pojavlauncher/build/outputs/apk/debug/*.apk dist-apk/Banan-Launcher.apk
           ls -lh dist-apk
+          sha256sum dist-apk/Banan-Launcher.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
