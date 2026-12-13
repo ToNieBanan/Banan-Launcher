@@ -25,14 +25,24 @@ Banan Launcher na telefon z silnikiem Minecraft Java **w jednej aplikacji**
   Uwaga: pobranie plików gry po raz pierwszy nadal wymaga konta
   Microsoft z Minecraft Java (silnik nie pobiera gry dla konta
   lokalnego) — konto lokalne działa na wersjach już zainstalowanych
-  na telefonie.
+  na telefonie. Gdy wersja nie jest jeszcze pobrana, GRAJ pokazuje
+  czytelny polski komunikat („Minecraft nie jest pobrany… najpierw
+  dodaj konto Microsoft… potem konto lokalne będzie działać”)
+  zamiast angielskiego błędu ze stack trace'em
+  (`FileNotFoundException: versions/<wersja>/<wersja>.json`).
+  Ten sam komunikat pokazuje się przy częściowo pobranej wersji
+  (jest `.json`, brakuje `.jar`). Dodatkowo `patch.py` zabezpiecza
+  przewidywalne crashe ścieżki GRAJ: brak listy wersji przy braku
+  internetu (null w `AsyncMinecraftDownloader`), spacje wokół nicku
+  i duplikat nicku („Konto już istnieje…”) oraz błąd LWJGL3ify
+  (polski dialog zamiast crasha aplikacji).
 - **Kolory:** fioletowy akcent Amethyst (`minebutton_color #9649b8`,
   pasek konta, pasek postępu, zaznaczenia) zamieniony na żółty/bananowy
   `#FFC107`/`#FFD21F`, do tego akcenty motywu AppCompat i żółte tło
   ikonki adaptacyjnej.
 - **Nazwa/wersja:** `app_name` w `build.gradle` (resValue, nadpisywało
   strings.xml — aplikacja nazywała się „Amethyst (Debug)”) ustawione na
-  Banan Launcher, `versionName "1.0-banan"`, `versionCode 10000001`
+  Banan Launcher, `versionName "1.0.1-banan"`, `versionCode 10000002`
   (aktualizacja na poprzedni APK bez odinstalowywania).
 - Package name zostaje oryginalny (`org.angelauramc.amethyst.debug`) —
   zmiana grozi zepsuciem kodu natywnego (JNI) i providerów plików.

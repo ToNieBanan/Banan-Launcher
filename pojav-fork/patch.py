@@ -19,6 +19,28 @@ Fixes:
    for a local profile (isLocalProfile branch) - that ownership check
    is intentionally left alone. A local account can play versions
    already installed on the device.
+   Friendly Polish message instead of a stack trace when a local
+   account presses GRAJ before the version was ever downloaded:
+   MinecraftDownloader catches the missing versions/<id>/<id>.json
+   (FileNotFoundException from Tools.read) and used to show the
+   English "is not currently installed. Please try again on your
+   Microsoft Account" error dialog carrying the raw exception, which
+   looks like a crash. Now it shows a plain Polish dialog explaining
+   the version is not downloaded yet and Minecraft must first be
+   downloaded with a Microsoft account owning the game; afterwards
+   the local account works. The downloader gate itself is unchanged.
+   Predicted-error hardening on the local-account / GRAJ path:
+   - partially downloaded version (json present, jar missing) now
+     gets the same Polish dialog instead of launching into a crash;
+   - AsyncMinecraftDownloader null guards (missing latest-release
+     entry / null version id used to NPE);
+   - local nick is trimmed and a duplicate nick gets its own Polish
+     "account already exists" dialog instead of "bad username";
+   - LWJGL3ify IOException in the GRAJ listener shows a Polish
+     dialog instead of an uncaught RuntimeException.
+   Already handled upstream and left alone: no selected account,
+   no/unknown version, bad nick characters/length, no internet
+   (Polish strings exist in values-pl).
 2. Banana-yellow accent instead of Amethyst purple: minebutton_color
    (#9649b8, used for the account bar, progress bar and selected
    outline), AppCompat theme accents, launcher-icon background, and
@@ -111,6 +133,168 @@ def patch_local_account(src: Path) -> None:
             (r"import static net\.kdt\.pojavlaunch\.Tools\.hasOnlineProfile;\n", "", 1),
         ],
         "LocalLoginFragment online-profile gate",
+    )
+
+
+def patch_downloader_message(src: Path) -> None:
+    """Polish dialog instead of a FileNotFoundException stack trace.
+
+    Local profile + version never downloaded: the isLocalProfile branch
+    reads versions/<id>/<id>.json, Tools.read throws
+    FileNotFoundException, and the catch showed an English error dialog
+    carrying the raw exception (looks like a crash). Replace only the
+    message: the gate that refuses to download game files for a local
+    profile stays exactly as it is.
+    """
+    downloader = (
+        src / "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch"
+        / "tasks/MinecraftDownloader.java"
+    )
+    # Note: the Java string below needs literal \n escapes, so the
+    # replacement template carries quadrupled backslashes (re.subn
+    # would otherwise turn them into real newlines inside the literal).
+    patch_file(
+        downloader,
+        [
+            (
+                r"\} catch \(Exception e\) \{\n"
+                r"\s*String tryagain = !isOnline \? \"Please ensure you have an internet connection\""
+                r" : \"Please try again on your Microsoft Account\";\n"
+                r"\s*Tools\.showErrorRemote\(versionMessage \+ \" is not currently installed\. \"\+ tryagain, e\);\n"
+                r"\s*\}",
+                "} catch (Exception e) {\n"
+                "                        // Banan Launcher: czytelny komunikat zamiast stack trace'a.\n"
+                "                        // Konto lokalne nie pobiera plików gry (zabezpieczenie własności\n"
+                "                        // zostaje); wersję trzeba najpierw pobrać kontem Microsoft.\n"
+                "                        String message = !isOnline\n"
+                "                                ? \"Brak internetu. Połącz się z internetem i spróbuj ponownie.\"\n"
+                "                                : \"Minecraft \" + versionMessage + \" nie jest jeszcze pobrany.\\\\n\\\\n\"\n"
+                "                                + \"Najpierw dodaj konto Microsoft, które ma kupionego Minecrafta Java, \"\n"
+                "                                + \"i pobierz tę wersję gry. Potem konto lokalne (sam nick) będzie działać.\";\n"
+                "                        if (activity != null) {\n"
+                "                            Tools.dialogOnUiThread(activity, \"Minecraft nie jest pobrany\", message);\n"
+                "                        } else {\n"
+                "                            Tools.showErrorRemote(message, new Exception(message));\n"
+                "                        }\n"
+                "                    }",
+                1,
+            ),
+        ],
+        "MinecraftDownloader Polish not-downloaded message",
+    )
+
+    # Partially downloaded version: json exists but the client jar is
+    # missing (interrupted first download). Upstream only checked the
+    # json, then launched into a crash. Treat missing jar (own or the
+    # inherited vanilla one) as "not downloaded" -> Polish dialog above.
+    patch_file(
+        downloader,
+        [
+            (
+                r"(// Ensure they're both not some 0 byte corrupted json\n"
+                r"\s*if \(providedJsonFile\.length\(\) == 0 \|\| vanillaJsonFile\.exists\(\) && vanillaJsonFile\.length\(\) == 0\)\{\n"
+                r"\s*throw new RuntimeException\(\"Minecraft \"\+versionMessage\+ \" is needed by \" \+realVersion\); \}\n)",
+                r"\g<1>"
+                "\n                        // Banan Launcher: json jest, ale brakuje jara gry (przerwane pobieranie).\n"
+                "                        File providedJarFile = new File(Tools.DIR_HOME_VERSION + \"/\" + realVersion + \"/\" + realVersion + \".jar\");\n"
+                "                        File vanillaJarFile = providedJson.inheritsFrom != null\n"
+                "                                ? new File(Tools.DIR_HOME_VERSION + \"/\" + providedJson.inheritsFrom + \"/\" + providedJson.inheritsFrom + \".jar\")\n"
+                "                                : providedJarFile;\n"
+                "                        if (!providedJarFile.exists() && !vanillaJarFile.exists()) {\n"
+                "                            throw new RuntimeException(\"Minecraft \" + versionMessage + \" jar missing\");\n"
+                "                        }\n",
+                1,
+            ),
+        ],
+        "MinecraftDownloader missing-jar check",
+    )
+
+
+def patch_robustness(src: Path) -> None:
+    """Predicted crashes on the account/GRAJ path -> Polish dialogs."""
+    base = src / "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch"
+
+    # AsyncMinecraftDownloader: latest map/entry may be missing when the
+    # version list failed to load (no internet on first start) -> NPE
+    # before the downloader could show its message. Fall back to the
+    # raw version id; getListedVersion must tolerate null ids.
+    patch_file(
+        base / "tasks/AsyncMinecraftDownloader.java",
+        [
+            (
+                r"if\(versionList == null \|\| versionList\.versions == null\) return versionString;",
+                "if(versionList == null || versionList.versions == null || versionList.latest == null) return versionString;",
+                1,
+            ),
+            (
+                r'if\(MinecraftProfile\.LATEST_RELEASE\.equals\(versionString\)\) versionString = versionList\.latest\.get\("release"\);',
+                'if(MinecraftProfile.LATEST_RELEASE.equals(versionString) && versionList.latest.get("release") != null) versionString = versionList.latest.get("release");',
+                1,
+            ),
+            (
+                r'if\(MinecraftProfile\.LATEST_SNAPSHOT\.equals\(versionString\)\) versionString = versionList\.latest\.get\("snapshot"\);',
+                'if(MinecraftProfile.LATEST_SNAPSHOT.equals(versionString) && versionList.latest.get("snapshot") != null) versionString = versionList.latest.get("snapshot");',
+                1,
+            ),
+            (
+                r"if\(version\.id\.equals\(normalizedVersionString\)\) return version;",
+                "if(normalizedVersionString != null && normalizedVersionString.equals(version.id)) return version;",
+                1,
+            ),
+        ],
+        "AsyncMinecraftDownloader null guards",
+    )
+
+    # LocalLoginFragment: trim accidental spaces around the nick and
+    # give a duplicate nick its own message (upstream lumped it into
+    # "bad username", which confused Mateusz).
+    patch_file(
+        base / "fragments/LocalLoginFragment.java",
+        [
+            (
+                r"(view\.findViewById\(R\.id\.login_button\)\.setOnClickListener\(v -> \{\n)",
+                r"\g<1>"
+                "            String trimmedNick = mUsernameEditText.getText().toString().trim();\n"
+                "            if (new File(Tools.DIR_ACCOUNT_NEW + \"/\" + trimmedNick + \".json\").exists()) {\n"
+                "                Tools.dialog(v.getContext(), \"Konto już istnieje\",\n"
+                "                        \"Konto lokalne o nicku \" + trimmedNick + \" już jest dodane. \"\n"
+                "                        + \"Wybierz je z listy kont albo wpisz inny nick.\");\n"
+                "                return;\n"
+                "            }\n",
+                1,
+            ),
+            (
+                r"mUsernameEditText\.getText\(\)\.toString\(\), \"\" \}\);",
+                'trimmedNick, "" });',
+                1,
+            ),
+            (
+                r"String text = mUsernameEditText\.getText\(\)\.toString\(\);",
+                "String text = mUsernameEditText.getText().toString().trim();",
+                1,
+            ),
+        ],
+        "LocalLoginFragment trim/duplicate nick",
+    )
+
+    # LauncherActivity GRAJ listener: LWJGL3ify IOException was rethrown
+    # as an uncaught RuntimeException (hard crash). Show a dialog.
+    patch_file(
+        base / "LauncherActivity.java",
+        [
+            (
+                r"\} catch \(IOException e\) \{\n"
+                r"\s*throw new RuntimeException\(e\);\n"
+                r"\s*\}",
+                "} catch (IOException e) {\n"
+                "                    Tools.dialogOnUiThread(this, \"Błąd uruchamiania\",\n"
+                "                            \"Nie udało się przygotować plików gry. Sprawdź internet i spróbuj ponownie.\");\n"
+                "                    return false;\n"
+                "                }",
+                0,  # both LWJGL3ify spots in the GRAJ listener
+            ),
+        ],
+        "LauncherActivity LWJGL3ify dialog",
     )
 
 
@@ -232,8 +416,8 @@ def patch_build_config(src: Path) -> None:
             ),
             # Banan version instead of Amethyst git-describe string,
             # versionCode bumped so it updates over the previous APK.
-            (r"versionCode 10000000\b", "versionCode 10000001", 1),
-            (r"versionName getVersionName\(\)", 'versionName "1.0-banan"', 1),
+            (r"versionCode 10000000\b", "versionCode 10000002", 1),
+            (r"versionName getVersionName\(\)", 'versionName "1.0.1-banan"', 1),
         ],
         "build.gradle name/version",
     )
@@ -301,6 +485,8 @@ def main() -> int:
         return 2
 
     patch_local_account(src)
+    patch_downloader_message(src)
+    patch_robustness(src)
     patch_colors(src)
     patch_build_config(src)
     if icon is not None and icon.is_file():
