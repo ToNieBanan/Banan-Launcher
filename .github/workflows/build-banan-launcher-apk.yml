@@ -86,7 +86,15 @@ jobs:
           grep -q 'minebutton_color">#FFC107' amethyst/app_pojavlauncher/src/main/res/values/colors.xml
           grep -q 'colorAccent">#FFD21F' amethyst/app_pojavlauncher/src/main/res/values/styles.xml
           grep -q '"app_name", "Banan Launcher"' amethyst/app_pojavlauncher/build.gradle
-          grep -q 'versionName "1.0-banan"' amethyst/app_pojavlauncher/build.gradle
+          grep -q 'versionName "1.0.1-banan"' amethyst/app_pojavlauncher/build.gradle
+          DL=amethyst/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/MinecraftDownloader.java
+          grep -q 'Minecraft nie jest pobrany' "$DL"
+          grep -q 'konto lokalne (sam nick)' "$DL"
+          grep -q 'jar missing' "$DL"
+          ! grep -q 'is not currently installed' "$DL"
+          grep -q 'Konto już istnieje' "$FRAG/LocalLoginFragment.java"
+          grep -q 'versionList.latest == null' amethyst/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncMinecraftDownloader.java
+          grep -q 'Błąd uruchamiania' amethyst/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/LauncherActivity.java
           echo "patch verified"
 
       - uses: gradle/actions/setup-gradle@v4
